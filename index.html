@@ -361,11 +361,9 @@
     };
 
     function findPageElements(doc) {
-      // Look for elements with page-break CSS or common page/slide class names
-      var candidates = doc.querySelectorAll('[style*="page-break"], [style*="break-after"], .page, .slide, .carousel-page, .carousel-slide, section.page, section.slide');
-      if (candidates.length > 1) return Array.from(candidates);
+      var candidates = doc.querySelectorAll('[style*="page-break"], [style*="break-after"], .page, .slide, .carousel-page, .carousel-slide, .infographic, section.page, section.slide');
+      if (candidates.length >= 1) return Array.from(candidates);
 
-      // Check for elements with page-break-after in computed styles
       var allChildren = doc.body.children;
       var paged = [];
       for (var i = 0; i < allChildren.length; i++) {
@@ -374,9 +372,17 @@
           paged.push(allChildren[i]);
         }
       }
-      if (paged.length > 1) return paged;
+      if (paged.length >= 1) return paged;
 
-      // Fallback: treat body as single page
+      var contentEls = [];
+      for (var i = 0; i < allChildren.length; i++) {
+        var el = allChildren[i];
+        if (el.offsetHeight > 50 && el.offsetWidth > 50) {
+          contentEls.push(el);
+        }
+      }
+      if (contentEls.length >= 1) return contentEls;
+
       return null;
     }
 
