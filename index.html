@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML to PDF Converter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+
+    .upload-zone {
+      width: 100%;
+      max-width: 600px;
+      border: 2px dashed #334155;
+      border-radius: 16px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #1e293b;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: #818cf8;
+      background: #1e293b99;
+    }
+
+    .upload-zone svg {
+      width: 48px;
+      height: 48px;
+      stroke: #818cf8;
+      margin-bottom: 1rem;
+    }
+
+    .upload-zone p { color: #94a3b8; }
+    .upload-zone .file-types { font-size: 0.8rem; color: #64748b; margin-top: 0.5rem; }
+
+    .hidden { display: none !important; }
+
+    .file-info {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      margin-top: 1rem;
+      padding: 1rem 1.5rem;
+      background: #1e293b;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .file-info.visible { display: flex; }
+    .file-name { font-weight: 600; color: #c084fc; }
+    .file-size { font-size: 0.85rem; color: #64748b; }
+
+    .options {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      margin-top: 1rem;
+      padding: 1.5rem;
+      background: #1e293b;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .options.visible { display: flex; }
+
+    .option-group {
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .option-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 0.4rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .option-group select {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 0.85rem 2.5rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(135deg, #818cf8, #c084fc);
+      color: #fff;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn.visible { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      margin: 0;
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      display: inline-flex;
+      background: #334155;
+    }
+
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid #fff4;
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    .spinner.visible { display: inline-block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .preview-section {
+      display: none;
+      width: 100%;
+      max-width: 900px;
+      margin-top: 2rem;
+    }
+
+    .preview-section.visible { display: block; }
+
+    .preview-header {
+      font-size: 0.85rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.75rem;
+    }
+
+    .preview-frame {
+      width: 100%;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .preview-frame iframe {
+      width: 100%;
+      height: 600px;
+      border: none;
+    }
+
+    .status {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: #4ade80;
+      display: none;
+    }
+
+    .status.visible { display: block; }
+    .status.error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>HTML to PDF</h1>
+  <p class="subtitle">Drop an HTML file to convert it into a downloadable PDF</p>
+
+  <div class="upload-zone" id="dropZone">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+    </svg>
+    <p>Click to browse or drag &amp; drop your HTML file</p>
+    <p class="file-types">Accepts .html and .htm files</p>
+  </div>
+
+  <input type="file" id="fileInput" accept=".html,.htm" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none;">
+
+  <div class="file-info" id="fileInfo">
+    <div>
+      <div class="file-name" id="fileName"></div>
+      <div class="file-size" id="fileSize"></div>
+    </div>
+    <button class="btn visible btn-secondary" id="changeBtn">Change</button>
+  </div>
+
+  <div class="options" id="options">
+    <div class="option-group">
+      <label>Page Size</label>
+      <select id="pageSize">
+        <option value="a4">A4</option>
+        <option value="letter">Letter</option>
+        <option value="legal">Legal</option>
+      </select>
+    </div>
+    <div class="option-group">
+      <label>Orientation</label>
+      <select id="orientation">
+        <option value="portrait">Portrait</option>
+        <option value="landscape">Landscape</option>
+      </select>
+    </div>
+    <div class="option-group">
+      <label>Quality</label>
+      <select id="quality">
+        <option value="2">High (2x)</option>
+        <option value="1">Standard (1x)</option>
+        <option value="3">Ultra (3x)</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn" id="convertBtn">
+    <span id="btnText">Download PDF</span>
+    <div class="spinner" id="spinner"></div>
+  </button>
+
+  <div class="status" id="status"></div>
+
+  <div class="preview-section" id="previewSection">
+    <div class="preview-header">Preview</div>
+    <div class="preview-frame">
+      <iframe id="previewFrame"></iframe>
+    </div>
+  </div>
+
+  <script>
+    var selectedFile = null;
+    var htmlContent = '';
+    var libsLoaded = false;
+
+    var dropZone = document.getElementById('dropZone');
+    var fileInput = document.getElementById('fileInput');
+    var fileInfo = document.getElementById('fileInfo');
+    var convertBtn = document.getElementById('convertBtn');
+    var changeBtn = document.getElementById('changeBtn');
+    var previewSection = document.getElementById('previewSection');
+    var previewFrame = document.getElementById('previewFrame');
+    var statusEl = document.getElementById('status');
+    var spinner = document.getElementById('spinner');
+    var btnText = document.getElementById('btnText');
+
+    dropZone.addEventListener('click', function() { fileInput.click(); });
+
+    dropZone.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', function() {
+      dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', function(e) {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      var file = e.dataTransfer.files[0];
+      if (file && (file.name.endsWith('.html') || file.name.endsWith('.htm'))) {
+        handleFile(file);
+      }
+    });
+
+    fileInput.addEventListener('change', function() {
+      if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+    });
+
+    changeBtn.addEventListener('click', clearFile);
+    convertBtn.addEventListener('click', convertToPDF);
+
+    function handleFile(file) {
+      selectedFile = file;
+      document.getElementById('fileName').textContent = file.name;
+      document.getElementById('fileSize').textContent = formatSize(file.size);
+      dropZone.classList.add('hidden');
+      fileInfo.classList.add('visible');
+      document.getElementById('options').classList.add('visible');
+      convertBtn.classList.add('visible');
+      hideStatus();
+
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        htmlContent = e.target.result;
+        previewFrame.srcdoc = htmlContent;
+        previewSection.classList.add('visible');
+      };
+      reader.readAsText(file);
+    }
+
+    function clearFile() {
+      selectedFile = null;
+      htmlContent = '';
+      fileInput.value = '';
+      dropZone.classList.remove('hidden');
+      fileInfo.classList.remove('visible');
+      document.getElementById('options').classList.remove('visible');
+      convertBtn.classList.remove('visible');
+      previewSection.classList.remove('visible');
+      hideStatus();
+    }
+
+    function loadScript(url) {
+      return new Promise(function(resolve, reject) {
+        var s = document.createElement('script');
+        s.src = url;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function loadLibs() {
+      if (libsLoaded) return;
+      await loadScript('html2canvas.min.js');
+      await loadScript('jspdf.umd.min.js');
+      libsLoaded = true;
+    }
+
+    var PAGE_SIZES = {
+      a4:     { w: 210, h: 297 },
+      letter: { w: 215.9, h: 279.4 },
+      legal:  { w: 215.9, h: 355.6 }
+    };
+
+    function findPageElements(doc) {
+      // Look for elements with page-break CSS or common page/slide class names
+      var candidates = doc.querySelectorAll('[style*="page-break"], [style*="break-after"], .page, .slide, .carousel-page, .carousel-slide, section.page, section.slide');
+      if (candidates.length > 1) return Array.from(candidates);
+
+      // Check for elements with page-break-after in computed styles
+      var allChildren = doc.body.children;
+      var paged = [];
+      for (var i = 0; i < allChildren.length; i++) {
+        var cs = doc.defaultView.getComputedStyle(allChildren[i]);
+        if (cs.pageBreakAfter === 'always' || cs.breakAfter === 'page') {
+          paged.push(allChildren[i]);
+        }
+      }
+      if (paged.length > 1) return paged;
+
+      // Fallback: treat body as single page
+      return null;
+    }
+
+    async function convertToPDF() {
+      if (!htmlContent) return;
+
+      convertBtn.disabled = true;
+      spinner.classList.add('visible');
+      btnText.textContent = 'Loading libraries...';
+      hideStatus();
+
+      try {
+        await loadLibs();
+
+        btnText.textContent = 'Rendering...';
+
+        var scale = parseInt(document.getElementById('quality').value);
+
+        // Create hidden iframe to render the HTML
+        var renderFrame = document.createElement('iframe');
+        renderFrame.style.cssText = 'position:fixed;left:-10000px;top:0;border:none;width:1200px;height:10000px;';
+        document.body.appendChild(renderFrame);
+
+        var rdoc = renderFrame.contentDocument || renderFrame.contentWindow.document;
+        rdoc.open();
+        rdoc.write(htmlContent);
+        rdoc.close();
+
+        await new Promise(function(resolve) {
+          renderFrame.onload = resolve;
+          setTimeout(resolve, 3000);
+        });
+        await new Promise(function(r) { setTimeout(r, 800); });
+
+        var pages = findPageElements(rdoc);
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = null;
+
+        if (pages && pages.length > 0) {
+          // Multi-page mode: each element becomes one PDF page, scaled to fit
+          for (var i = 0; i < pages.length; i++) {
+            btnText.textContent = 'Rendering page ' + (i + 1) + ' of ' + pages.length + '...';
+
+            var el = pages[i];
+            var elW = el.offsetWidth;
+            var elH = el.offsetHeight;
+
+            // Size the iframe to match the element
+            renderFrame.style.width = elW + 'px';
+            renderFrame.style.height = elH + 'px';
+
+            // Scroll element into view
+            el.scrollIntoView({ block: 'start' });
+            await new Promise(function(r) { setTimeout(r, 200); });
+
+            var canvas = await html2canvas(el, {
+              scale: scale,
+              useCORS: true,
+              allowTaint: true,
+              logging: false,
+              width: elW,
+              height: elH
+            });
+
+            // Determine PDF page size from element aspect ratio
+            var aspect = elH / elW;
+            var pdfPageW = 210; // mm (A4 width as base)
+            var pdfPageH = pdfPageW * aspect;
+            var orient = aspect >= 1 ? 'portrait' : 'landscape';
+
+            if (i === 0) {
+              pdf = new jsPDF({ orientation: orient, unit: 'mm', format: [pdfPageW, pdfPageH] });
+            } else {
+              pdf.addPage([pdfPageW, pdfPageH], orient);
+            }
+
+            var imgData = canvas.toDataURL('image/jpeg', 0.95);
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfPageW, pdfPageH);
+          }
+
+          document.body.removeChild(renderFrame);
+
+          var pdfName = selectedFile.name.replace(/\.html?$/i, '') + '.pdf';
+          pdf.save(pdfName);
+          showStatus('PDF downloaded! (' + pages.length + ' pages)', false);
+
+        } else {
+          // Single-page fallback: render entire body, split into A4 pages
+          var format = document.getElementById('pageSize').value;
+          var orient = document.getElementById('orientation').value;
+          var pageMM = PAGE_SIZES[format];
+          var pageW = orient === 'landscape' ? pageMM.h : pageMM.w;
+          var pageH = orient === 'landscape' ? pageMM.w : pageMM.h;
+
+          var DPI = 96;
+          var mmToPx = DPI / 25.4;
+          var renderWidthPx = Math.round(pageW * mmToPx);
+
+          renderFrame.style.width = renderWidthPx + 'px';
+          var totalHeight = Math.max(rdoc.body.scrollHeight, rdoc.documentElement.scrollHeight);
+          renderFrame.style.height = totalHeight + 'px';
+          await new Promise(function(r) { setTimeout(r, 300); });
+
+          btnText.textContent = 'Generating PDF...';
+
+          var canvas = await html2canvas(rdoc.documentElement, {
+            scale: scale,
+            useCORS: true,
+            allowTaint: true,
+            logging: false,
+            width: renderWidthPx,
+            height: totalHeight,
+            windowWidth: renderWidthPx,
+            windowHeight: totalHeight
+          });
+
+          document.body.removeChild(renderFrame);
+
+          pdf = new jsPDF({ orientation: orient, unit: 'mm', format: format });
+          var imgWidthMM = pageW;
+          var fullImgHeightMM = imgWidthMM * (canvas.height / canvas.width);
+          var yOffset = 0;
+          var pageNum = 0;
+
+          while (yOffset < fullImgHeightMM) {
+            if (pageNum > 0) pdf.addPage(format, orient);
+            var srcY = (yOffset / fullImgHeightMM) * canvas.height;
+            var srcH = Math.min((pageH / fullImgHeightMM) * canvas.height, canvas.height - srcY);
+            var sliceHeightMM = (srcH / canvas.height) * fullImgHeightMM;
+
+            var sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = Math.round(srcH);
+            var ctx = sliceCanvas.getContext('2d');
+            ctx.drawImage(canvas, 0, Math.round(srcY), canvas.width, Math.round(srcH), 0, 0, canvas.width, Math.round(srcH));
+
+            var sliceData = sliceCanvas.toDataURL('image/jpeg', 0.95);
+            pdf.addImage(sliceData, 'JPEG', 0, 0, imgWidthMM, sliceHeightMM);
+            yOffset += pageH;
+            pageNum++;
+          }
+
+          var pdfName = selectedFile.name.replace(/\.html?$/i, '') + '.pdf';
+          pdf.save(pdfName);
+          showStatus('PDF downloaded! (' + pageNum + ' page' + (pageNum > 1 ? 's' : '') + ')', false);
+        }
+      } catch (err) {
+        showStatus('Conversion failed: ' + err.message, true);
+        console.error(err);
+      } finally {
+        convertBtn.disabled = false;
+        spinner.classList.remove('visible');
+        btnText.textContent = 'Download PDF';
+      }
+    }
+
+    function showStatus(msg, isError) {
+      statusEl.textContent = msg;
+      statusEl.className = 'status visible' + (isError ? ' error' : '');
+    }
+
+    function hideStatus() {
+      statusEl.className = 'status';
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+  </script>
+</body>
+</html>
